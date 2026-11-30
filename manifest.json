@@ -1,0 +1,26 @@
+{
+  "name": "Veggierun — Orto GPS & Running",
+  "short_name": "Veggierun",
+  "id": "/veggierun/",
+  "description": "Tracker GPS per la corsa con avatar ortaggi sbloccabili, mappa live, check-in vocali e modalità Tasca OLED.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ec",
+  "theme_color": "#2e6f40",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

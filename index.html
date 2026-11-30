@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2E6F40" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>VEGGIERUN — Corri e Coltiva il tuo Orto</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <style>
+    :root {
+      --bg-garden: #f6f4ec;
+      --surface: #ffffff;
+      --surface-soft: #eef2e8;
+      --border-garden: #d8e0cf;
+      --ink-main: #182218;
+      --ink-muted: #556355;
+      --leaf-primary: #2e6f40;
+      --leaf-bright: #489e5a;
+      --terracotta: #c85a32;
+      --spud-gold: #d99b26;
+      --shadow-card: 0 4px 14px rgba(24, 34, 24, 0.06);
+      --radius-card: 18px;
+      --radius-pill: 999px;
+    }
+
+    body.pocket-mode {
+      --bg-garden: #000000;
+      --surface: #0a0d0a;
+      --surface-soft: #111611;
+      --border-garden: #1f291f;
+      --ink-main: #e8ede4;
+      --ink-muted: #8a9b8a;
+      --leaf-primary: #57b86a;
+      --leaf-bright: #6cd680;
+      --terracotta: #e0724a;
+      --spud-gold: #e5ad3c;
+      --shadow-card: none;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-garden);
+      color: var(--ink-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .vr-header {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-garden);
+    }
+
+    .vr-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .vr-logo-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--leaf-primary);
+      display: grid;
+      place-items: center;
+      color: #fff;
+    }
+
+    .vr-brand {
+      font-weight: 900;
+      font-size: 1.15rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--leaf-primary);
+      margin: 0;
+    }
+
+    .vr-subtitle {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      font-weight: 600;
+    }
+
+    .vr-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .vr-chip-btn {
+      border: 1px solid var(--border-garden);
+      background: var(--surface-soft);
+      color: var(--ink-main);
+      border-radius: var(--radius-pill);
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .vr-chip-btn.active {
+      background: var(--leaf-primary);
+      color: #fff;
+      border-color: var(--leaf-primary);
+    }
+
+    .vr-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 10px 14px;
+      background: var(--bg-garden);
+      border-bottom: 1px solid var(--border-garden);
+    }
+
+    .vr-nav-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      border-radius: 12px;
+      padding: 8px 4px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .vr-nav-btn.active {
+      background: var(--surface);
+      color: var(--leaf-primary);
+      border-color: var(--border-garden);
+      box-shadow: var(--shadow-card);
+    }
+
+    .vr-main {
+      flex: 1;
+      padding: 14px;
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .vr-view {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .vr-view.active {
+      display: flex;
+    }
+
+    .vr-card {
+      background: var(--surface);
+      border: 1px solid var(--border-garden);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .vr-card-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      font-weight: 800;
+      margin: 0 0 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .vr-status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .vr-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-garden);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9aa59a;
+    }
+    .dot.ok { background: var(--leaf-bright); }
+    .dot.warn { background: var(--spud-gold); }
+    .dot.run { background: var(--terracotta); animation: pulse 1.2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    .vr-metrics-hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .vr-metric-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border-garden);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .vr-metric-box.wide {
+      grid-column: span 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .vr-metric-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .vr-metric-value {
+      font-variant-numeric: tabular-nums;
+      font-size: 2.1rem;
+      font-weight: 900;
+      line-height: 1.08;
+      margin-top: 4px;
+      color: var(--ink-main);
+    }
+
+    .vr-metric-box.wide .vr-metric-value {
+      font-size: 2.45rem;
+      color: var(--leaf-primary);
+    }
+
+    .vr-metric-unit {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-left: 3px;
+    }
+
+    .vr-runner-stage {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-garden);
+      border-radius: 14px;
+    }
+
+    .vr-avatar-ring {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 3px solid var(--leaf-primary);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .vr-runner-svg {
+      width: 62px;
+      height: 62px;
+    }
+
+    .is-running .vr-runner-svg {
+      animation: bounceRun 0.45s infinite alternate ease-in-out;
+    }
+
+    @keyframes bounceRun {
+      from { transform: translateY(1px) rotate(-3deg); }
+      to { transform: translateY(-4px) rotate(3deg); }
+    }
+
+    .vr-stage-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .vr-stage-title {
+      font-weight: 800;
+      font-size: 0.98rem;
+      margin: 0 0 4px 0;
+    }
+
+    .vr-stage-sub {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      margin: 0 0 8px 0;
+    }
+
+    .vr-progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border-garden);
+      overflow: hidden;
+    }
+
+    .vr-progress-fill {
+      height: 100%;
+      background: var(--spud-gold);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .vr-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .vr-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 15px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .vr-btn:active { transform: scale(0.98); }
+    .vr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .vr-btn-primary {
+      background: var(--leaf-primary);
+      color: #ffffff;
+      grid-column: span 2;
+    }
+
+    .vr-btn-warn {
+      background: var(--spud-gold);
+      color: #182218;
+    }
+
+    .vr-btn-danger {
+      background: var(--terracotta);
+      color: #ffffff;
+    }
+
+    .vr-map-wrap {
+      position: relative;
+      height: 290px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border-garden);
+    }
+
+    .vr-map-wrap.fullscreen {
+      position: fixed;
+      inset: 0;
+      height: 100dvh;
+      z-index: 2000;
+      border-radius: 0;
+      border: none;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #e5eadf;
+    }
+
+    .vr-map-hud {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 1000;
+      display: flex;
+      gap: 6px;
+    }
+
+    .vr-map-bottom-hud {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.94);
+      color: #182218;
+      border: 1px solid #d8e0cf;
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+
+    .vr-veggie-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .vr-veggie-card {
+      border: 2px solid var(--border-garden);
+      background: var(--surface-soft);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .vr-veggie-card.selected {
+      border-color: var(--leaf-primary);
+      background: var(--surface);
+    }
+
+    .vr-veggie-card.locked {
+      opacity: 0.55;
+    }
+
+    .vr-badge-unlock {
+      display: inline-block;
+      margin-top: 6px;
+      background: rgba(217, 155, 38, 0.2);
+      color: var(--ink-main);
+      border: 1px solid rgba(217, 155, 38, 0.5);
+      border-radius: var(--radius-pill);
+      padding: 2px 9px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .vr-accessory-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .vr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .vr-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-garden);
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vr-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select {
+      background: var(--surface-soft);
+      color: var(--ink-main);
+      border: 1px solid var(--border-garden);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body class="veggierun-app">
+
+  <header class="vr-header">
+    <div class="vr-brand-wrap">
+      <div class="vr-logo-badge" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="vr-brand">VEGGIERUN</h1>
+        <div class="vr-subtitle">Orto GPS &amp; Passo</div>
+      </div>
+    </div>
+    <div class="vr-header-actions">
+      <button id="btnAudioToggle" class="vr-chip-btn active" type="button" title="Check-in vocale ogni km">Voce ON</button>
+      <button id="btnPocketToggle" class="vr-chip-btn" type="button" title="Schermo nero OLED risparmio batteria">Tasca</button>
+    </div>
+  </header>
+
+  <nav class="vr-nav" aria-label="Sezioni principali">
+    <button class="vr-nav-btn active" data-tab="run" type="button">Corsa</button>
+    <button class="vr-nav-btn" data-tab="map" type="button">Mappa</button>
+    <button class="vr-nav-btn" data-tab="garden" type="button">Orto Avatar</button>
+    <button class="vr-nav-btn" data-tab="plan" type="button">Piano &amp; Log</button>
+  </nav>
+
+  <main class="vr-main">
+
+    <!-- VISTA 1: CORSA -->
+    <section id="view-run" class="vr-view active">
+      <div class="vr-card">
+        <div class="vr-status-row">
+          <span class="vr-pill"><span id="gpsDot" class="dot"></span><span id="gpsStatusText">GPS in attesa</span></span>
+          <span class="vr-pill">Totale Orto: <strong id="totalCareerKm">0.0</strong> km</span>
+        </div>
+
+        <div class="vr-runner-stage" id="runnerStage" style="margin-top: 12px;">
+          <div class="vr-avatar-ring" id="activeAvatarStage"></div>
+          <div class="vr-stage-info">
+            <h2 class="vr-stage-title" id="activeVeggieName">Patata Sprinter</h2>
+            <p class="vr-stage-sub" id="nextUnlockHint">Prossimo ortaggio a 5 km</p>
+            <div class="vr-progress-track">
+              <div class="vr-progress-fill" id="unlockProgressBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="vr-metrics-hero" style="margin-top: 12px;">
+          <div class="vr-metric-box wide">
+            <div>
+              <div class="vr-metric-label">Distanza</div>
+              <div class="vr-metric-value"><span id="metricDistance">0.00</span><span class="vr-metric-unit">km</span></div>
+            </div>
+            <div style="text-align: right;">
+              <div class="vr-metric-label">Tempo</div>
+              <div class="vr-metric-value" style="font-size: 1.75rem; color: var(--ink-main);" id="metricTime">00:00</div>
+            </div>
+          </div>
+
+          <div class="vr-metric-box">
+            <div class="vr-metric-label">Passo Attuale</div>
+            <div class="vr-metric-value"><span id="metricPace">--:--</span><span class="vr-metric-unit">/km</span></div>
+          </div>
+
+          <div class="vr-metric-box">
+            <div class="vr-metric-label">Passo Medio</div>
+            <div class="vr-metric-value"><span id="metricAvgPace">--:--</span><span class="vr-metric-unit">/km</span></div>
+          </div>
+        </div>
+
+        <div class="vr-controls" style="margin-top: 14px;">
+          <button id="btnStart" class="vr-btn vr-btn-primary" type="button">Avvia Corsa</button>
+          <button id="btnPause" class="vr-btn vr-btn-warn" type="button" style="display: none;">Pausa</button>
+          <button id="btnStop" class="vr-btn vr-btn-danger" type="button" style="display: none;">Salva &amp; Fine</button>
+        </div>
+
+        <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+          <button id="btnSimToggle" class="vr-chip-btn" type="button">Simulazione Test: OFF</button>
+          <span style="font-size: 0.75rem; color: var(--ink-muted);" id="segmentInfo">Segmento #1</span>
+        </div>
+      </div>
+
+      <div class="vr-card">
+        <h3 class="vr-card-title"><span>Parziali Chilometrici</span><span id="splitCount">0 km</span></h3>
+        <div id="splitsList" class="vr-list">
+          <div style="font-size: 0.85rem; color: var(--ink-muted);">I parziali compariranno ad ogni chilometro completato.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: MAPPA -->
+    <section id="view-map" class="vr-view">
+      <div class="vr-card" style="padding: 10px;">
+        <div class="vr-map-wrap" id="mapWrap">
+          <div class="vr-map-hud">
+            <button id="btnCenterMap" class="vr-chip-btn" type="button">Centra</button>
+            <button id="btnFullscreenMap" class="vr-chip-btn" type="button">Schermo Intero</button>
+          </div>
+          <div id="map"></div>
+          <div class="vr-map-bottom-hud">
+            <span id="hudMapDist">0.00 km</span>
+            <span id="hudMapTime">00:00</span>
+            <span id="hudMapPace">--:-- /km</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: ORTO AVATAR -->
+    <section id="view-garden" class="vr-view">
+      <div class="vr-card">
+        <h3 class="vr-card-title"><span>Collezione Ortaggi</span><span id="unlockedBadge">1 / 4 sbloccati</span></h3>
+        <div class="vr-veggie-grid" id="veggieGrid"></div>
+      </div>
+
+      <div class="vr-card">
+        <h3 class="vr-card-title"><span>Accessori &amp; Maglia</span></h3>
+        <div class="vr-accessory-row" id="accessoryRow">
+          <button class="vr-chip-btn active" data-acc="none" type="button">Nessuno</button>
+          <button class="vr-chip-btn" data-acc="headband" type="button">Fascia Sudore</button>
+          <button class="vr-chip-btn" data-acc="glasses" type="button">Occhiali Sprint</button>
+          <button class="vr-chip-btn" data-acc="cap" type="button">Cappellino</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 4: PIANO & LOG -->
+    <section id="view-plan" class="vr-view">
+      <div class="vr-card">
+        <h3 class="vr-card-title"><span>Obiettivo &amp; Metronomo Cadenza</span></h3>
+        <div class="vr-input-row">
+          <label for="goalSelect" style="font-size: 0.85rem; font-weight: 700;">Obiettivo:</label>
+          <select id="goalSelect">
+            <option value="10">10 km Scorrevoli</option>
+            <option value="21.1" selected>Mezza Maratona (21.1 km)</option>
+            <option value="42.2">Maratona (42.2 km)</option>
+          </select>
+          <button id="btnMetronome" class="vr-chip-btn" type="button">Metronomo 174 spm: OFF</button>
+        </div>
+        <p id="planAdvice" style="font-size: 0.85rem; color: var(--ink-muted); margin: 10px 0 0 0; line-height: 1.45;">
+          Costruisci volume aerobico progressivo con lunghi settimanali e richiami di ritmo gara.
+        </p>
+      </div>
+
+      <div class="vr-card">
+        <h3 class="vr-card-title">
+          <span>Storico Uscite</span>
+          <button id="btnClearHistory" class="vr-chip-btn" type="button" style="font-size: 0.7rem;">Svuota</button>
+        </h3>
+        <div id="historyList" class="vr-list"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    const VEGGIES = [
+      { id: 'potato', name: 'Patata Sprinter', unlockKm: 0, color: '#d4a359', stroke: '#7c5823', leaf: '#489e5a' },
+      { id: 'broccoli', name: 'Broccolo Turbo', unlockKm: 5, color: '#2e6f40', stroke: '#193f24', leaf: '#67c278' },
+      { id: 'carrot', name: 'Carota Razza', unlockKm: 15, color: '#e06d2b', stroke: '#823910', leaf: '#3c8c4e' },
+      { id: 'radish', name: 'Ravanello Atomico', unlockKm: 30, color: '#c83e54', stroke: '#6e1b29', leaf: '#489e5a' }
+    ];
+
+    const STORAGE_KEY = 'veggierun_state_v1';
+    const DRAFT_KEY = 'veggierun_draft_v1';
+
+    let state = {
+      careerKm: 0,
+      selectedVeggie: 'potato',
+      accessory: 'none',
+      voiceEnabled: true,
+      goalKm: '21.1',
+      history: []
+    };
+
+    let run = {
+      active: false,
+      paused: false,
+      simMode: false,
+      startTime: 0,
+      elapsedMs: 0,
+      distanceKm: 0,
+      currentPaceSec: 0,
+      segments: [[]],
+      splits: [],
+      lastKmAnnounced: 0,
+      lastPoint: null,
+      watchId: null,
+      timerInterval: null,
+      simInterval: null,
+      simLat: 43.7696,
+      simLng: 11.2558
+    };
+
+    let map = null;
+    let routeLayers = [];
+    let runnerMarker = null;
+    let metronomeInterval = null;
+    let audioCtx = null;
+
+    function renderVeggieSVG(veggieId, accessory = 'none', sweating = false) {
+      const v = VEGGIES.find(x => x.id === veggieId) || VEGGIES[0];
+      let bodyShape = '';
+
+      if (veggieId === 'potato') {
+        bodyShape = `
+          <path d="M32 16 C45 16, 49 28, 47 41 C45 52, 20 52, 18 40 C16 27, 21 16, 32 16 Z" fill="${v.color}" stroke="${v.stroke}" stroke-width="2.5"/>
+          <circle cx="25" cy="30" r="1.3" fill="${v.stroke}" opacity="0.5"/>
+          <circle cx="40" cy="38" r="1.5" fill="${v.stroke}" opacity="0.5"/>
+          <path d="M31 16 Q28 9 23 11 M33 16 Q37 8 41 11" stroke="${v.leaf}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        `;
+      } else if (veggieId === 'broccoli') {
+        bodyShape = `
+          <path d="M27 35 L25 50 L39 50 L37 35 Z" fill="#8bc47a" stroke="${v.stroke}" stroke-width="2.3"/>
+          <circle cx="23" cy="27" r="9" fill="${v.color}" stroke="${v.stroke}" stroke-width="2.3"/>
+          <circle cx="41" cy="27" r="9" fill="${v.color}" stroke="${v.stroke}" stroke-width="2.3"/>
+          <circle cx="32" cy="21" r="10.5" fill="${v.leaf}" stroke="${v.stroke}" stroke-width="2.3"/>
+        `;
+      } else if (veggieId === 'carrot') {
+        bodyShape = `
+          <path d="M21 20 Q32 17 43 20 L33 52 Q32 54 31 52 Z" fill="${v.color}" stroke="${v.stroke}" stroke-width="2.4"/>
+          <path d="M32 18 L25 8 M32 18 L32 6 M32 18 L39 8" stroke="${v.leaf}" stroke-width="2.6" stroke-linecap="round"/>
+        `;
+      } else {
+        bodyShape = `
+          <circle cx="32" cy="33" r="15" fill="${v.color}" stroke="${v.stroke}" stroke-width="2.4"/>
+          <path d="M32 48 L32 54" stroke="${v.color}" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M32 18 Q24 8 19 13 M32 18 Q32 6 32 11 M32 18 Q40 8 45 13" stroke="${v.leaf}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        `;
+      }
+
+      let accSVG = '';
+      if (accessory === 'headband') {
+        accSVG = `<rect x="19" y="23" width="26" height="4.5" rx="2" fill="#c85a32"/>`;
+      } else if (accessory === 'glasses') {
+        accSVG = `
+          <rect x="21" y="26" width="9" height="6" rx="1.5" fill="#182218"/>
+          <rect x="34" y="26" width="9" height="6" rx="1.5" fill="#182218"/>
+          <line x1="30" y1="28" x2="34" y2="28" stroke="#182218" stroke-width="2"/>
+        `;
+      } else if (accessory === 'cap') {
+        accSVG = `
+          <path d="M21 21 Q32 12 43 21 Z" fill="#2e6f40"/>
+          <path d="M32 20 L48 21" stroke="#2e6f40" stroke-width="3" stroke-linecap="round"/>
+        `;
+      }
+
+      const sweatSVG = sweating
+        ? `<path d="M49 22 Q52 27 49 29 Q46 27 49 22 Z" fill="#4aa8ff"/>`
+        : '';
+
+      return `
+        <svg class="vr-runner-svg" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M27 49 L23 59 L19 59" stroke="#182218" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M37 49 L41 59 L45 59" stroke="#182218" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          ${bodyShape}
+          ${accSVG}
+          ${sweatSVG}
+        </svg>
+      `;
+    }
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved) state = { ...state, ...saved };
+      } catch (e) {}
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function saveDraft() {
+      if (!run.active) {
+        localStorage.removeItem(DRAFT_KEY);
+        return;
+      }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        elapsedMs: run.elapsedMs,
+        distanceKm: run.distanceKm,
+        segments: run.segments,
+        splits: run.splits,
+        lastKmAnnounced: run.lastKmAnnounced
+      }));
+    }
+
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatPace(secPerKm) {
+      if (!secPerKm || !isFinite(secPerKm) || secPerKm <= 0 || secPerKm > 1500) return '--:--';
+      const m = Math.floor(secPerKm / 60);
+      const s = Math.round(secPerKm % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function speakCheckIn(km, avgPaceSec) {
+      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+      const paceStr = formatPace(avgPaceSec).replace(':', ' minuti e ');
+      const text = `Chilometro ${km} completato. Passo medio ${paceStr} al chilometro.`;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'it-IT';
+      window.speechSynthesis.speak(utter);
+    }
+
+    function handlePosition(lat, lng, accuracy = 8) {
+      if (accuracy > 35) return;
+      const now = Date.now();
+      const pt = [lat, lng];
+
+      if (!run.lastPoint) {
+        run.lastPoint = { lat, lng, time: now };
+        run.segments[run.segments.length - 1].push(pt);
+        updateMapPosition(lat, lng);
+        return;
+      }
+
+      const dKm = haversineKm(run.lastPoint.lat, run.lastPoint.lng, lat, lng);
+      const dtSec = (now - run.lastPoint.time) / 1000;
+
+      if (dKm < 0.004 || dtSec <= 0) return;
+      const speedKmh = dKm / (dtSec / 3600);
+      if (speedKmh > 32) return;
+
+      run.distanceKm += dKm;
+      run.currentPaceSec = dtSec / dKm;
+      run.lastPoint = { lat, lng, time: now };
+      run.segments[run.segments.length - 1].push(pt);
+
+      const currentFullKm = Math.floor(run.distanceKm);
+      if (currentFullKm > run.lastKmAnnounced) {
+        run.lastKmAnnounced = currentFullKm;
+        const avgSec = (run.elapsedMs / 1000) / run.distanceKm;
+        run.splits.push({ km: currentFullKm, paceSec: avgSec, timeMs: run.elapsedMs });
+        speakCheckIn(currentFullKm, avgSec);
+        renderSplits();
+      }
+
+      updateMapPosition(lat, lng);
+      updateUI();
+      saveDraft();
+    }
+
+    function startRun() {
+      if (!run.active) {
+        run.active = true;
+        run.paused = false;
+        run.elapsedMs = 0;
+        run.distanceKm = 0;
+        run.segments = [[]];
+        run.splits = [];
+        run.lastKmAnnounced = 0;
+        run.lastPoint = null;
+      } else if (run.paused) {
+        run.paused = false;
+        run.lastPoint = null;
+        run.segments.push([]);
+      }
+
+      run.startTime = Date.now() - run.elapsedMs;
+      document.getElementById('runnerStage').classList.add('is-running');
+      document.getElementById('gpsDot').className = 'dot run';
+      document.getElementById('gpsStatusText').textContent = run.simMode ? 'Simulazione attiva' : 'GPS in registrazione';
+
+      document.getElementById('btnStart').style.display = 'none';
+      document.getElementById('btnPause').style.display = 'inline-flex';
+      document.getElementById('btnStop').style.display = 'inline-flex';
+
+      run.timerInterval = setInterval(() => {
+        run.elapsedMs = Date.now() - run.startTime;
+        updateUI();
+      }, 500);
+
+      if (run.simMode) {
+        run.simInterval = setInterval(() => {
+          run.simLat += 0.00014;
+          run.simLng += 0.00011;
+          handlePosition(run.simLat, run.simLng, 5);
+        }, 2500);
+      } else if ('geolocation' in navigator) {
+        run.watchId = navigator.geolocation.watchPosition(
+          pos => handlePosition(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+          () => { document.getElementById('gpsStatusText').textContent = 'Segnale GPS debole'; },
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+        );
+      }
+      updateUI();
+    }
+
+    function pauseRun() {
+      run.paused = true;
+      clearInterval(run.timerInterval);
+      clearInterval(run.simInterval);
+      if (run.watchId !== null) navigator.geolocation.clearWatch(run.watchId);
+
+      document.getElementById('runnerStage').classList.remove('is-running');
+      document.getElementById('gpsDot').className = 'dot warn';
+      document.getElementById('gpsStatusText').textContent = 'In pausa';
+
+      const btnStart = document.getElementById('btnStart');
+      btnStart.textContent = 'Riprendi';
+      btnStart.style.display = 'inline-flex';
+      document.getElementById('btnPause').style.display = 'none';
+      saveDraft();
+    }
+
+    function stopAndSaveRun() {
+      clearInterval(run.timerInterval);
+      clearInterval(run.simInterval);
+      if (run.watchId !== null) navigator.geolocation.clearWatch(run.watchId);
+
+      if (run.distanceKm >= 0.05) {
+        state.careerKm = +(state.careerKm + run.distanceKm).toFixed(2);
+        const avgPace = run.distanceKm > 0 ? (run.elapsedMs / 1000) / run.distanceKm : 0;
+        state.history.unshift({
+          date: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }),
+          km: +run.distanceKm.toFixed(2),
+          time: formatTime(run.elapsedMs),
+          pace: formatPace(avgPace),
+          veggie: state.selectedVeggie
+        });
+        saveState();
+      }
+
+      run.active = false;
+      run.paused = false;
+      run.elapsedMs = 0;
+      run.distanceKm = 0;
+      run.currentPaceSec = 0;
+      run.segments = [[]];
+      run.splits = [];
+      localStorage.removeItem(DRAFT_KEY);
+
+      document.getElementById('runnerStage').classList.remove('is-running');
+      document.getElementById('gpsDot').className = 'dot';
+      document.getElementById('gpsStatusText').textContent = 'Uscita salvata';
+
+      const btnStart = document.getElementById('btnStart');
+      btnStart.textContent = 'Avvia Corsa';
+      btnStart.style.display = 'inline-flex';
+      document.getElementById('btnPause').style.display = 'none';
+      document.getElementById('btnStop').style.display = 'none';
+
+      renderAll();
+    }
+
+    function initMap() {
+      if (map) return;
+      map = L.map('map', { zoomControl: false }).setView([43.7696, 11.2558], 15);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+    }
+
+    function updateMapPosition(lat, lng) {
+      if (!map) return;
+      routeLayers.forEach(l => map.removeLayer(l));
+      routeLayers = [];
+
+      run.segments.forEach(seg => {
+        if (seg.length > 1) {
+          const poly = L.polyline(seg, { color: '#2e6f40', weight: 5, opacity: 0.9 }).addTo(map);
+          routeLayers.push(poly);
+        }
+      });
+
+      const iconHtml = `<div style="width:36px;height:36px;border-radius:50%;background:#fff;border:3px solid #2e6f40;box-shadow:0 3px 8px rgba(0,0,0,0.3);display:grid;place-items:center;">${renderVeggieSVG(state.selectedVeggie, state.accessory, run.distanceKm > 1)}</div>`;
+      const customIcon = L.divIcon({ html: iconHtml, className: '', iconSize: [36, 36], iconAnchor: [18, 18] });
+
+      if (!runnerMarker) {
+        runnerMarker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
+      } else {
+        runnerMarker.setLatLng([lat, lng]);
+        runnerMarker.setIcon(customIcon);
+      }
+      map.panTo([lat, lng]);
+    }
+
+    function updateUI() {
+      const timeStr = formatTime(run.elapsedMs);
+      const distStr = run.distanceKm.toFixed(2);
+      const avgSec = run.distanceKm > 0.02 ? (run.elapsedMs / 1000) / run.distanceKm : 0;
+
+      document.getElementById('metricDistance').textContent = distStr;
+      document.getElementById('metricTime').textContent = timeStr;
+      document.getElementById('metricPace').textContent = formatPace(run.currentPaceSec);
+      document.getElementById('metricAvgPace').textContent = formatPace(avgSec);
+      document.getElementById('segmentInfo').textContent = `Segmento #${run.segments.length}`;
+
+      document.getElementById('hudMapDist').textContent = `${distStr} km`;
+      document.getElementById('hudMapTime').textContent = timeStr;
+      document.getElementById('hudMapPace').textContent = `${formatPace(avgSec)} /km`;
+
+      const sweating = run.distanceKm >= 1.5 || run.elapsedMs >= 600000;
+      document.getElementById('activeAvatarStage').innerHTML = renderVeggieSVG(state.selectedVeggie, state.accessory, sweating);
+    }
+
+    function renderGarden() {
+      const totalKm = +(state.careerKm + run.distanceKm).toFixed(1);
+      document.getElementById('totalCareerKm').textContent = totalKm.toFixed(1);
+
+      const currentVeggie = VEGGIES.find(v => v.id === state.selectedVeggie) || VEGGIES[0];
+      document.getElementById('activeVeggieName').textContent = currentVeggie.name;
+
+      const nextVeggie = VEGGIES.find(v => v.unlockKm > totalKm);
+      if (nextVeggie) {
+        const pct = Math.min(100, Math.round((totalKm / nextVeggie.unlockKm) * 100));
+        document.getElementById('nextUnlockHint').textContent = `Sblocca ${nextVeggie.name} a ${nextVeggie.unlockKm} km`;
+        document.getElementById('unlockProgressBar').style.width = `${pct}%`;
+      } else {
+        document.getElementById('nextUnlockHint').textContent = "Tutti gli ortaggi dell'orto sbloccati!";
+        document.getElementById('unlockProgressBar').style.width = '100%';
+      }
+
+      const unlockedCount = VEGGIES.filter(v => totalKm >= v.unlockKm).length;
+      document.getElementById('unlockedBadge').textContent = `${unlockedCount} / ${VEGGIES.length} sbloccati`;
+
+      const grid = document.getElementById('veggieGrid');
+      grid.innerHTML = VEGGIES.map(v => {
+        const unlocked = totalKm >= v.unlockKm;
+        const selected = state.selectedVeggie === v.id;
+        return `
+          <div class="vr-veggie-card ${selected ? 'selected' : ''} ${unlocked ? '' : 'locked'}" data-veggie="${v.id}">
+            <div style="display:grid;place-items:center;">${renderVeggieSVG(v.id, selected ? state.accessory : 'none', false)}</div>
+            <div style="font-weight:800;font-size:0.9rem;margin-top:4px;">${v.name}</div>
+            <div class="vr-badge-unlock">${unlocked ? (selected ? 'In corsa' : 'Seleziona') : `Sblocca a ${v.unlockKm} km`}</div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.vr-veggie-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const id = card.dataset.veggie;
+          const item = VEGGIES.find(x => x.id === id);
+          if (totalKm >= item.unlockKm) {
+            state.selectedVeggie = id;
+            saveState();
+            renderGarden();
+            updateUI();
+          }
+        });
+      });
+    }
+
+    function renderSplits() {
+      document.getElementById('splitCount').textContent = `${run.splits.length} km`;
+      const container = document.getElementById('splitsList');
+      if (run.splits.length === 0) {
+        container.innerHTML = `<div style="font-size: 0.85rem; color: var(--ink-muted);">I parziali compariranno ad ogni chilometro completato.</div>`;
+        return;
+      }
+      container.innerHTML = run.splits.map(s => `
+        <div class="vr-list-item">
+          <strong>Km ${s.km}</strong>
+          <span>Passo medio: <strong>${formatPace(s.paceSec)} /km</strong></span>
+          <span>${formatTime(s.timeMs)}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderHistory() {
+      const container = document.getElementById('historyList');
+      if (state.history.length === 0) {
+        container.innerHTML = `<div style="font-size: 0.85rem; color: var(--ink-muted);">Nessuna uscita salvata finora.</div>`;
+        return;
+      }
+      container.innerHTML = state.history.map(h => `
+        <div class="vr-list-item">
+          <div>
+            <strong>${h.km} km</strong> · <span style="color:var(--ink-muted);">${h.date}</span>
+          </div>
+          <div>${h.time} · <strong>${h.pace}/km</strong></div>
+        </div>
+      `).join('');
+    }
+
+    function renderAll() {
+      updateUI();
+      renderGarden();
+      renderSplits();
+      renderHistory();
+    }
+
+    document.querySelectorAll('.vr-nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.vr-nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.vr-view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        document.getElementById(`view-${target}`).classList.add('active');
+        if (target === 'map') {
+          initMap();
+          setTimeout(() => map.invalidateSize(), 120);
+        }
+      });
+    });
+
+    document.getElementById('btnStart').addEventListener('click', startRun);
+    document.getElementById('btnPause').addEventListener('click', pauseRun);
+    document.getElementById('btnStop').addEventListener('click', stopAndSaveRun);
+
+    document.getElementById('btnPocketToggle').addEventListener('click', (e) => {
+      document.body.classList.toggle('pocket-mode');
+      e.target.classList.toggle('active');
+    });
+
+    document.getElementById('btnAudioToggle').addEventListener('click', (e) => {
+      state.voiceEnabled = !state.voiceEnabled;
+      e.target.textContent = state.voiceEnabled ? 'Voce ON' : 'Voce OFF';
+      e.target.classList.toggle('active', state.voiceEnabled);
+      saveState();
+    });
+
+    document.getElementById('btnSimToggle').addEventListener('click', (e) => {
+      run.simMode = !run.simMode;
+      e.target.textContent = `Simulazione Test: ${run.simMode ? 'ON' : 'OFF'}`;
+      e.target.classList.toggle('active', run.simMode);
+    });
+
+    document.getElementById('btnFullscreenMap').addEventListener('click', (e) => {
+      const wrap = document.getElementById('mapWrap');
+      wrap.classList.toggle('fullscreen');
+      e.target.textContent = wrap.classList.contains('fullscreen') ? 'Chiudi' : 'Schermo Intero';
+      if (map) setTimeout(() => map.invalidateSize(), 120);
+    });
+
+    document.getElementById('btnCenterMap').addEventListener('click', () => {
+      if (map && runnerMarker) map.setView(runnerMarker.getLatLng(), 16);
+    });
+
+    document.getElementById('accessoryRow').querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('accessoryRow').querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.accessory = btn.dataset.acc;
+        saveState();
+        renderGarden();
+        updateUI();
+      });
+    });
+
+    document.getElementById('goalSelect').addEventListener('change', (e) => {
+      state.goalKm = e.target.value;
+      const adviceMap = {
+        '10': 'Focus su ritmo soglia e variazioni brevi per brillantezza sui 10 km.',
+        '21.1': 'Costruisci volume aerobico progressivo con lunghi settimanali e richiami di ritmo gara.',
+        '42.2': 'Priorità alla resistenza lipidica, lunghi progressivi e gestione costante del passo.'
+      };
+      document.getElementById('planAdvice').textContent = adviceMap[state.goalKm];
+      saveState();
+    });
+
+    document.getElementById('btnMetronome').addEventListener('click', (e) => {
+      if (metronomeInterval) {
+        clearInterval(metronomeInterval);
+        metronomeInterval = null;
+        e.target.textContent = 'Metronomo 174 spm: OFF';
+        e.target.classList.remove('active');
+        return;
+      }
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      e.target.textContent = 'Metronomo 174 spm: ON';
+      e.target.classList.add('active');
+      metronomeInterval = setInterval(() => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.03);
+      }, Math.round(60000 / 174));
+    });
+
+    document.getElementById('btnClearHistory').addEventListener('click', () => {
+      if (confirm('Vuoi cancellare lo storico delle uscite?')) {
+        state.history = [];
+        saveState();
+        renderHistory();
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
